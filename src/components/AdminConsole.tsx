@@ -1,0 +1,384 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Star,
+} from "lucide-react";
+import { usePortfolio } from "@/components/PortfolioProvider";
+import type { RepoVisibilityInfo } from "@/types/portfolio";
+
+interface Capabilities {
+  hasAdminPassword: boolean;
+  hasGitHubToken: boolean;
+  isAuthenticated: boolean;
+}
+
+export function AdminConsole() {
+  const { t, locale, toggleLocale, theme, toggleTheme } = usePortfolio();
+  const [repos, setRepos] = useState<RepoVisibilityInfo[]>([]);
+  const [capabilities, setCapabilities] = useState<Capabilities>({
+    hasAdminPassword: false,
+    hasGitHubToken: false,
+    isAuthenticated: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [busyRepo, setBusyRepo] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [copiedEnv, setCopiedEnv] = useState(false);
+
+  const loadRepos = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/repos", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          repos: RepoVisibilityInfo[];
+          capabilities: Capabilities;
+        };
+        setRepos(data.repos);
+        setCapabilities(data.capabilities);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/repos", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            repos: RepoVisibilityInfo[];
+            capabilities: Capabilities;
+          } | null
+        ) => {
+          if (active && data) {
+            setRepos(data.repos);
+            setCapabilities(data.capabilities);
+          }
+        }
+      )
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    const res = await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (res.ok) {
+      setPassword("");
+      await loadRepos();
+    } else {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setAuthError(data.error || "Authentication failed.");
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/auth", { method: "DELETE" });
+    await loadRepos();
+  };
+
+  const handleToggleRepo = async (
+    repoName: string,
+    updates: { hidden?: boolean; featured?: boolean }
+  ) => {
+    setBusyRepo(repoName);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/admin/repos", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repoName, ...updates }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setStatusMessage(data.error || "Failed to update repository.");
+      } else {
+        setStatusMessage(t.admin.syncedSuccess);
+        await loadRepos();
+      }
+    } finally {
+      setBusyRepo(null);
+    }
+  };
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/admin/repos", { method: "POST" });
+      if (res.ok) {
+        setStatusMessage(t.admin.syncedSuccess);
+        await loadRepos();
+      }
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const copyEnvSnippet = async () => {
+    const hidden = repos
+      .filter((r) => !r.isVisible)
+      .map((r) => r.name)
+      .join(",");
+    const featured = repos
+      .filter((r) => r.isFeatured)
+      .map((r) => r.name)
+      .join(",");
+    const snippet = `PORTFOLIO_HIDDEN_REPOS=${hidden}\nPORTFOLIO_FEATURED_REPOS=${featured}`;
+    await navigator.clipboard.writeText(snippet);
+    setCopiedEnv(true);
+    setTimeout(() => setCopiedEnv(false), 2000);
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+          <div>
+            <Link
+              href="/"
+              className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--accent)] hover:text-[var(--accent-hover)]"
+            >
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+              {t.admin.backToPortfolio}
+            </Link>
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">
+              {t.admin.title}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {t.admin.subtitle}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            >
+              {t.nav.switchLang}
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            >
+              {theme === "light" ? "Dark" : "Light"}
+            </button>
+            {capabilities.isAuthenticated && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSync}
+                  disabled={syncing}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[#FCFBF8] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                  />
+                  {syncing ? t.admin.syncing : t.admin.syncNow}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t.admin.signOut}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {statusMessage && (
+          <div className="mb-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-primary)]">
+            {statusMessage}
+          </div>
+        )}
+
+        {!capabilities.isAuthenticated && capabilities.hasAdminPassword && (
+          <form
+            onSubmit={handleLogin}
+            className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
+          >
+            <div className="mb-4 flex items-center gap-2.5">
+              <Lock className="h-5 w-5 text-[var(--accent)]" />
+              <h2 className="font-display text-lg font-bold">
+                {t.admin.loginTitle}
+              </h2>
+            </div>
+            <p className="mb-4 text-sm text-[var(--text-secondary)]">
+              {t.admin.loginDesc}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t.admin.passwordLabel}
+                required
+                className="min-w-[240px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#FCFBF8] hover:bg-[var(--accent-hover)]"
+              >
+                {t.admin.signIn}
+              </button>
+            </div>
+            {authError && (
+              <p className="mt-3 text-xs font-medium text-[var(--accent)]">
+                {authError}
+              </p>
+            )}
+          </form>
+        )}
+
+        {(!capabilities.hasAdminPassword || !capabilities.hasGitHubToken) && (
+          <div className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-2xl">
+                <h2 className="font-display text-base font-bold">
+                  {t.admin.setupTitle}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {t.admin.setupDesc}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={copyEnvSnippet}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+              >
+                {copiedEnv ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--status-live)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copiedEnv ? t.admin.copiedEnv : t.admin.copyEnvSnippet}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {loading ? (
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
+              {locale === "ar"
+                ? "جاري تحميل المستودعات..."
+                : "Loading GitHub repositories..."}
+            </div>
+          ) : (
+            repos.map((repo) => {
+              const canEdit =
+                capabilities.isAuthenticated && capabilities.hasGitHubToken;
+              const isBusy = busyRepo === repo.name;
+              return (
+                <div
+                  key={repo.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                        {repo.name}
+                      </span>
+                      {repo.language && (
+                        <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
+                          {repo.language}
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          repo.isVisible
+                            ? "bg-[var(--status-live-soft)] text-[var(--status-live)]"
+                            : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {repo.isVisible
+                          ? t.admin.visibleLabel
+                          : t.admin.hiddenLabel}
+                      </span>
+                      {repo.isFeatured && (
+                        <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent)]">
+                          {t.admin.featuredLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                      {repo.description || repo.reason}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!canEdit || isBusy}
+                      onClick={() =>
+                        handleToggleRepo(repo.name, { hidden: repo.isVisible })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {repo.isVisible ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                      {repo.isVisible
+                        ? t.admin.hiddenLabel
+                        : t.admin.visibleLabel}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canEdit || isBusy}
+                      onClick={() =>
+                        handleToggleRepo(repo.name, {
+                          featured: !repo.isFeatured,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Star
+                        className={`h-3.5 w-3.5 ${
+                          repo.isFeatured ? "fill-[var(--accent)] text-[var(--accent)]" : ""
+                        }`}
+                      />
+                      {repo.isFeatured
+                        ? t.admin.standardLabel
+                        : t.admin.featuredLabel}
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

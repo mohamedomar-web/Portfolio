@@ -1,0 +1,120 @@
+import type { GitHubProfile, GitHubRepoRaw } from "@/types/portfolio";
+
+export const FALLBACK_GITHUB_PROFILE: GitHubProfile = {
+  login: "mohamedomar-web",
+  name: "Mohamed Omar",
+  bio: "Web & WordPress Developer | PHP, TypeScript, JavaScript, React & Node.js — Building custom WordPress themes, REST APIs, and modern web applications.",
+  location: "Egypt",
+  avatar_url: "https://avatars.githubusercontent.com/u/155912362?v=4",
+  html_url: "https://github.com/mohamedomar-web",
+  blog: "",
+  public_repos: 5,
+  followers: 0,
+  following: 0,
+  created_at: "2024-01-07T18:37:46Z",
+};
+
+export const FALLBACK_GITHUB_REPOS: GitHubRepoRaw[] = [
+  {
+    id: 1,
+    name: "seafood-menu-nextjs",
+    full_name: "mohamedomar-web/seafood-menu-nextjs",
+    description:
+      "Full-Stack Arabic (RTL) Seafood Storefront, AI Menu Automation & Telegram Admin Bot built with Next.js 16, Gemini 2.5 Flash, and Turso.",
+    language: "TypeScript",
+    stargazers_count: 0,
+    forks_count: 0,
+    homepage: "https://asmak-abuammar.vercel.app",
+    html_url: "https://github.com/mohamedomar-web/seafood-menu-nextjs",
+    topics: ["nextjs", "typescript", "gemini-ai", "turso", "telegram-bot"],
+    fork: false,
+    archived: false,
+    pushed_at: "2026-12-18T01:22:58Z",
+    created_at: "2026-12-15T03:45:07Z",
+  },
+  {
+    id: 2,
+    name: "dar-real-estate",
+    full_name: "mohamedomar-web/dar-real-estate",
+    description:
+      "Bilingual (AR RTL / EN LTR) Luxury Real Estate Platform & Lead CRM for UAE & Saudi Arabia with Next.js 16, Leaflet Map, and MongoDB Atlas.",
+    language: "TypeScript",
+    stargazers_count: 0,
+    forks_count: 0,
+    homepage: "https://dar-real-estate-two.vercel.app",
+    html_url: "https://github.com/mohamedomar-web/dar-real-estate",
+    topics: ["nextjs", "typescript", "tailwindcss", "mongodb", "bilingual"],
+    fork: false,
+    archived: false,
+    pushed_at: "2026-12-14T20:44:18Z",
+    created_at: "2026-12-14T20:41:49Z",
+  },
+  {
+    id: 3,
+    name: "bahr-seafood-wp-theme",
+    full_name: "mohamedomar-web/bahr-seafood-wp-theme",
+    description:
+      "Custom mobile-first RTL WordPress theme for Asmak Abu Ammar seafood shop with Tailwind CSS v4, Gemini Vision AI menu import, and printable PNG menu generator.",
+    language: "PHP",
+    stargazers_count: 0,
+    forks_count: 0,
+    homepage: "https://aboammar.site.je/",
+    html_url: "https://github.com/mohamedomar-web/bahr-seafood-wp-theme",
+    topics: ["wordpress", "php", "tailwindcss", "gemini-ai", "rtl"],
+    fork: false,
+    archived: false,
+    pushed_at: "2026-12-14T16:07:19Z",
+    created_at: "2026-12-14T15:58:04Z",
+  },
+  {
+    id: 4,
+    name: "rowad-al-omaraa",
+    full_name: "mohamedomar-web/rowad-al-omaraa",
+    description:
+      "Standalone Dual-Track WordPress Theme & School Operations Platform — Zero Third-Party Plugins, 21 Custom Relational MySQL Tables, 7 Role-Based Portals.",
+    language: "PHP",
+    stargazers_count: 0,
+    forks_count: 0,
+    homepage: "https://rowadalomaraa.site.je/",
+    html_url: "https://github.com/mohamedomar-web/rowad-al-omaraa",
+    topics: [
+      "javascript",
+      "mysql",
+      "php",
+      "rest-api",
+      "rtl",
+      "school-management",
+      "wordpress",
+      "wordpress-theme",
+    ],
+    fork: false,
+    archived: false,
+    pushed_at: "2026-12-14T14:46:48Z",
+    created_at: "2026-12-12T15:35:18Z",
+  },
+];
+
+export const FALLBACK_REPO_LANGUAGES: Record<string, Record<string, number>> = {
+  "seafood-menu-nextjs": {
+    TypeScript: 855615,
+    JavaScript: 8333,
+    CSS: 4120,
+    HTML: 53,
+  },
+  "dar-real-estate": {
+    TypeScript: 216214,
+    JavaScript: 1134,
+    CSS: 929,
+  },
+  "bahr-seafood-wp-theme": {
+    PHP: 233073,
+    JavaScript: 69047,
+    CSS: 42424,
+  },
+  "rowad-al-omaraa": {
+    PHP: 768958,
+    JavaScript: 440518,
+    CSS: 102436,
+    HTML: 17179,
+  },
+};
