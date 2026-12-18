@@ -104,7 +104,10 @@ export interface Dictionary {
     backToPortfolio: string;
     loginTitle: string;
     loginDesc: string;
+    usernameLabel: string;
     passwordLabel: string;
+    invalidCredentials: string;
+    envNotConfigured: string;
     signIn: string;
     signOut: string;
     syncNow: string;
@@ -265,17 +268,21 @@ export const DICTIONARY: Record<Locale, Dictionary> = {
     footer: {
       rights: "Mohamed Omar. Crafted for reading comfort in light & dark mode.",
       builtWith: "Next.js · TypeScript · GitHub API · Vercel ISR",
-      manageProjects: "Manage Visibility",
+      manageProjects: "Sign In",
     },
     admin: {
       title: "Portfolio Repository Visibility",
       subtitle:
         "Choose which GitHub repositories appear on your portfolio and mark featured projects.",
       backToPortfolio: "Back to Portfolio",
-      loginTitle: "Admin Access",
+      loginTitle: "Sign In",
       loginDesc:
-        "Enter your PORTFOLIO_ADMIN_PASSWORD to toggle repository visibility directly via GitHub Topics.",
-      passwordLabel: "Admin Password",
+        "Enter your username and password to manage repository visibility.",
+      usernameLabel: "Username",
+      passwordLabel: "Password",
+      invalidCredentials: "Invalid username or password.",
+      envNotConfigured:
+        "Set PORTFOLIO_ADMIN_USERNAME and PORTFOLIO_ADMIN_PASSWORD in Vercel Environment Variables to enable Sign In.",
       signIn: "Sign In",
       signOut: "Sign Out",
       syncNow: "Sync GitHub Cache",
@@ -435,17 +442,21 @@ export const DICTIONARY: Record<Locale, Dictionary> = {
     footer: {
       rights: "محمد عمر. مصمم لراحة العين في الوضعين النهاري والليلي.",
       builtWith: "Next.js · TypeScript · GitHub API · Vercel ISR",
-      manageProjects: "إدارة ظهور المشاريع",
+      manageProjects: "تسجيل الدخول",
     },
     admin: {
       title: "إدارة ظهور مشاريع GitHub",
       subtitle:
         "اختر المستودعات التي تظهر في البورتفوليو وحدد المشاريع المميزة.",
       backToPortfolio: "العودة للبورتفوليو",
-      loginTitle: "دخول الإدارة",
+      loginTitle: "تسجيل الدخول",
       loginDesc:
-        "أدخل PORTFOLIO_ADMIN_PASSWORD للتحكم المباشر في ظهور المشاريع عبر GitHub Topics.",
-      passwordLabel: "كلمة مرور الإدارة",
+        "أدخل اسم المستخدم وكلمة المرور للتحكم في ظهور مشاريع GitHub.",
+      usernameLabel: "اسم المستخدم",
+      passwordLabel: "كلمة المرور",
+      invalidCredentials: "اسم المستخدم أو كلمة المرور غير صحيحة.",
+      envNotConfigured:
+        "أضف PORTFOLIO_ADMIN_USERNAME و PORTFOLIO_ADMIN_PASSWORD في إعدادات Vercel لتفعيل تسجيل الدخول.",
       signIn: "تسجيل الدخول",
       signOut: "تسجيل الخروج",
       syncNow: "تحديث الكاش الآن",

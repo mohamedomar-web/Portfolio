@@ -31,8 +31,11 @@ export function AdminConsole() {
     isAuthenticated: false,
   });
   const [loading, setLoading] = useState(true);
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const [busyRepo, setBusyRepo] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -82,22 +85,28 @@ export function AdminConsole() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    const res = await fetch("/api/admin/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-    if (res.ok) {
-      setPassword("");
-      await loadRepos();
-    } else {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setAuthError(data.error || "Authentication failed.");
+    setSigningIn(true);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (res.ok) {
+        setPassword("");
+        await loadRepos();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setAuthError(data.error || t.admin.invalidCredentials);
+      }
+    } finally {
+      setSigningIn(false);
     }
   };
 
   const handleLogout = async () => {
     await fetch("/api/admin/auth", { method: "DELETE" });
+    setRepos([]);
     await loadRepos();
   };
 
@@ -221,163 +230,220 @@ export function AdminConsole() {
           </div>
         )}
 
-        {!capabilities.isAuthenticated && capabilities.hasAdminPassword && (
-          <form
-            onSubmit={handleLogin}
-            className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
-          >
-            <div className="mb-4 flex items-center gap-2.5">
-              <Lock className="h-5 w-5 text-[var(--accent)]" />
-              <h2 className="font-display text-lg font-bold">
-                {t.admin.loginTitle}
-              </h2>
-            </div>
-            <p className="mb-4 text-sm text-[var(--text-secondary)]">
-              {t.admin.loginDesc}
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t.admin.passwordLabel}
-                required
-                className="min-w-[240px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
-              />
-              <button
-                type="submit"
-                className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#FCFBF8] hover:bg-[var(--accent-hover)]"
-              >
-                {t.admin.signIn}
-              </button>
-            </div>
-            {authError && (
-              <p className="mt-3 text-xs font-medium text-[var(--accent)]">
-                {authError}
-              </p>
-            )}
-          </form>
-        )}
-
-        {(!capabilities.hasAdminPassword || !capabilities.hasGitHubToken) && (
-          <div className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-2xl">
-                <h2 className="font-display text-base font-bold">
-                  {t.admin.setupTitle}
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {t.admin.setupDesc}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={copyEnvSnippet}
-                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
-              >
-                {copiedEnv ? (
-                  <Check className="h-3.5 w-3.5 text-[var(--status-live)]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {copiedEnv ? t.admin.copiedEnv : t.admin.copyEnvSnippet}
-              </button>
-            </div>
+        {loading ? (
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
+            {locale === "ar" ? "جاري التحميل..." : "Loading..."}
           </div>
-        )}
+        ) : !capabilities.isAuthenticated ? (
+          <div className="mx-auto max-w-md">
+            <form
+              onSubmit={handleLogin}
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-soft)] sm:p-8"
+            >
+              <div className="mb-2 flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <Lock className="h-4 w-4" />
+                </span>
+                <h2 className="font-display text-xl font-bold">
+                  {t.admin.loginTitle}
+                </h2>
+              </div>
+              <p className="mb-6 text-sm text-[var(--text-secondary)]">
+                {t.admin.loginDesc}
+              </p>
 
-        <div className="space-y-3">
-          {loading ? (
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-muted)]">
-              {locale === "ar"
-                ? "جاري تحميل المستودعات..."
-                : "Loading GitHub repositories..."}
-            </div>
-          ) : (
-            repos.map((repo) => {
-              const canEdit =
-                capabilities.isAuthenticated && capabilities.hasGitHubToken;
-              const isBusy = busyRepo === repo.name;
-              return (
-                <div
-                  key={repo.id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-                        {repo.name}
-                      </span>
-                      {repo.language && (
-                        <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
-                          {repo.language}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          repo.isVisible
-                            ? "bg-[var(--status-live-soft)] text-[var(--status-live)]"
-                            : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
-                        }`}
-                      >
-                        {repo.isVisible
-                          ? t.admin.visibleLabel
-                          : t.admin.hiddenLabel}
-                      </span>
-                      {repo.isFeatured && (
-                        <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent)]">
-                          {t.admin.featuredLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      {repo.description || repo.reason}
-                    </p>
-                  </div>
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-username"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {t.admin.usernameLabel}
+                  </label>
+                  <input
+                    id="admin-username"
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="mohamedomar-web"
+                    required
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
 
-                  <div className="flex items-center gap-2">
+                <div>
+                  <label
+                    htmlFor="admin-password"
+                    className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {t.admin.passwordLabel}
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="admin-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pe-10 ps-4 text-sm text-[var(--text-primary)]"
+                    />
                     <button
                       type="button"
-                      disabled={!canEdit || isBusy}
-                      onClick={() =>
-                        handleToggleRepo(repo.name, { hidden: repo.isVisible })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute inset-y-0 end-0 flex items-center px-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                     >
-                      {repo.isVisible ? (
-                        <EyeOff className="h-3.5 w-3.5" />
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
                       ) : (
-                        <Eye className="h-3.5 w-3.5" />
+                        <Eye className="h-4 w-4" />
                       )}
-                      {repo.isVisible
-                        ? t.admin.hiddenLabel
-                        : t.admin.visibleLabel}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canEdit || isBusy}
-                      onClick={() =>
-                        handleToggleRepo(repo.name, {
-                          featured: !repo.isFeatured,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Star
-                        className={`h-3.5 w-3.5 ${
-                          repo.isFeatured ? "fill-[var(--accent)] text-[var(--accent)]" : ""
-                        }`}
-                      />
-                      {repo.isFeatured
-                        ? t.admin.standardLabel
-                        : t.admin.featuredLabel}
                     </button>
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
+
+                {authError && (
+                  <p className="text-xs font-medium text-[var(--accent)]">
+                    {authError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={signingIn || !capabilities.hasAdminPassword}
+                  className="w-full rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#FCFBF8] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {t.admin.signIn}
+                </button>
+              </div>
+
+              {!capabilities.hasAdminPassword && (
+                <p className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {t.admin.envNotConfigured}
+                </p>
+              )}
+            </form>
+          </div>
+        ) : (
+          <>
+            {!capabilities.hasGitHubToken && (
+              <div className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="max-w-2xl">
+                    <h2 className="font-display text-base font-bold">
+                      {t.admin.setupTitle}
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {t.admin.setupDesc}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyEnvSnippet}
+                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+                  >
+                    {copiedEnv ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--status-live)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedEnv ? t.admin.copiedEnv : t.admin.copyEnvSnippet}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {repos.map((repo) => {
+                const canEdit =
+                  capabilities.isAuthenticated && capabilities.hasGitHubToken;
+                const isBusy = busyRepo === repo.name;
+                return (
+                  <div
+                    key={repo.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                          {repo.name}
+                        </span>
+                        {repo.language && (
+                          <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
+                            {repo.language}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            repo.isVisible
+                              ? "bg-[var(--status-live-soft)] text-[var(--status-live)]"
+                              : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {repo.isVisible
+                            ? t.admin.visibleLabel
+                            : t.admin.hiddenLabel}
+                        </span>
+                        {repo.isFeatured && (
+                          <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent)]">
+                            {t.admin.featuredLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {repo.description || repo.reason}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={!canEdit || isBusy}
+                        onClick={() =>
+                          handleToggleRepo(repo.name, { hidden: repo.isVisible })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {repo.isVisible ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                        {repo.isVisible
+                          ? t.admin.hiddenLabel
+                          : t.admin.visibleLabel}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canEdit || isBusy}
+                        onClick={() =>
+                          handleToggleRepo(repo.name, {
+                            featured: !repo.isFeatured,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            repo.isFeatured
+                              ? "fill-[var(--accent)] text-[var(--accent)]"
+                              : ""
+                          }`}
+                        />
+                        {repo.isFeatured
+                          ? t.admin.standardLabel
+                          : t.admin.featuredLabel}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

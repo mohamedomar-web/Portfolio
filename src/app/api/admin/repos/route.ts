@@ -8,20 +8,29 @@ import {
 } from "@/lib/github";
 
 export async function GET() {
-  const [data, authenticated] = await Promise.all([
-    fetchGitHubPortfolioData({ bypassCache: true }),
-    isAdminAuthenticated(),
-  ]);
+  const authenticated = await isAdminAuthenticated();
+  const capabilities = {
+    hasAdminPassword: Boolean(getAdminPassword()),
+    hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
+    isAuthenticated: authenticated,
+  };
+
+  if (!authenticated) {
+    return NextResponse.json({
+      repos: [],
+      source: "live",
+      syncedAt: new Date().toISOString(),
+      capabilities,
+    });
+  }
+
+  const data = await fetchGitHubPortfolioData({ bypassCache: true });
 
   return NextResponse.json({
     repos: data.allReposWithVisibility,
     source: data.source,
     syncedAt: data.syncedAt,
-    capabilities: {
-      hasAdminPassword: Boolean(getAdminPassword()),
-      hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
-      isAuthenticated: authenticated,
-    },
+    capabilities,
   });
 }
 
