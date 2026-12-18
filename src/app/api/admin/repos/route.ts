@@ -1,16 +1,17 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminPassword, isAdminAuthenticated } from "@/lib/admin-auth";
+import { fetchGitHubPortfolioData, GITHUB_CACHE_TAG } from "@/lib/github";
 import {
-  fetchGitHubPortfolioData,
-  GITHUB_CACHE_TAG,
-  updateRepoVisibilityTopics,
-} from "@/lib/github";
+  hasBlobStorage,
+  updateVisibilityConfig,
+} from "@/lib/visibility-store";
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated();
   const capabilities = {
     hasAdminPassword: Boolean(getAdminPassword()),
+    hasStorage: hasBlobStorage() || process.env.NODE_ENV !== "production",
     hasGitHubToken: Boolean(process.env.GITHUB_TOKEN),
     isAuthenticated: authenticated,
   };
@@ -40,18 +41,9 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!process.env.GITHUB_TOKEN) {
-    return NextResponse.json(
-      {
-        error:
-          "GITHUB_TOKEN is not configured. Add a GitHub PAT with repo scope in Vercel Environment Variables to toggle topics directly.",
-      },
-      { status: 422 }
-    );
-  }
-
   const body = (await request.json().catch(() => ({}))) as {
     repoName?: string;
+    visible?: boolean;
     hidden?: boolean;
     featured?: boolean;
   };
@@ -60,12 +52,21 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "repoName is required" }, { status: 400 });
   }
 
+  const visible =
+    typeof body.visible === "boolean"
+      ? body.visible
+      : typeof body.hidden === "boolean"
+        ? !body.hidden
+        : undefined;
+
   try {
-    const result = await updateRepoVisibilityTopics(body.repoName, {
-      hidden: body.hidden,
+    const config = await updateVisibilityConfig(body.repoName, {
+      visible,
       featured: body.featured,
     });
-    return NextResponse.json({ ok: true, topics: result.topics });
+    revalidateTag(GITHUB_CACHE_TAG, "max");
+    revalidatePath("/");
+    return NextResponse.json({ ok: true, config });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Update failed" },
@@ -81,6 +82,7 @@ export async function POST() {
   }
 
   revalidateTag(GITHUB_CACHE_TAG, "max");
+  revalidatePath("/");
   return NextResponse.json({
     ok: true,
     revalidated: true,

@@ -9,6 +9,10 @@ import {
   LANGUAGE_COLORS,
   PORTFOLIO_CONFIG,
 } from "@/data/projects-config";
+import {
+  readVisibilityConfig,
+  type StoredVisibilityConfig,
+} from "@/lib/visibility-store";
 import type {
   EnrichedProject,
   GitHubProfile,
@@ -111,7 +115,10 @@ function toLanguageSlices(langMap: Record<string, number>): LanguageSlice[] {
     }));
 }
 
-function evaluateVisibility(repo: GitHubRepoRaw): {
+function evaluateVisibility(
+  repo: GitHubRepoRaw,
+  storedConfig: StoredVisibilityConfig
+): {
   isVisible: boolean;
   isFeatured: boolean;
   reason: string;
@@ -122,10 +129,34 @@ function evaluateVisibility(repo: GitHubRepoRaw): {
   const hiddenSet = parseCsvEnv(process.env.PORTFOLIO_HIDDEN_REPOS);
   const featuredSet = parseCsvEnv(process.env.PORTFOLIO_FEATURED_REPOS);
 
+  const isFeaturedFromStored = storedConfig.unfeaturedRepos.includes(nameLower)
+    ? false
+    : storedConfig.featuredRepos.includes(nameLower)
+      ? true
+      : null;
+
   const isExplicitlyFeatured =
-    featuredSet.has(nameLower) ||
-    PORTFOLIO_CONFIG.featuredTopics.some((t) => topicsLower.has(t)) ||
-    Boolean(CURATED_PROJECTS[repo.name]?.featured);
+    isFeaturedFromStored !== null
+      ? isFeaturedFromStored
+      : featuredSet.has(nameLower) ||
+        PORTFOLIO_CONFIG.featuredTopics.some((t) => topicsLower.has(t)) ||
+        Boolean(CURATED_PROJECTS[repo.name]?.featured);
+
+  if (storedConfig.hiddenRepos.includes(nameLower)) {
+    return {
+      isVisible: false,
+      isFeatured: false,
+      reason: "Hidden in Admin Panel",
+    };
+  }
+
+  if (storedConfig.shownRepos.includes(nameLower)) {
+    return {
+      isVisible: true,
+      isFeatured: isExplicitlyFeatured,
+      reason: "Shown in Admin Panel",
+    };
+  }
 
   if (includedSet.size > 0) {
     const inAllowlist = includedSet.has(nameLower);
@@ -207,6 +238,7 @@ export async function fetchGitHubPortfolioData(
   let profile: GitHubProfile = FALLBACK_GITHUB_PROFILE;
   let repos: GitHubRepoRaw[] = FALLBACK_GITHUB_REPOS;
   let source: "live" | "fallback" = "fallback";
+  const storedConfig = await readVisibilityConfig();
 
   try {
     const [profileRes, reposRes] = await Promise.all([
@@ -234,7 +266,7 @@ export async function fetchGitHubPortfolioData(
   >();
 
   for (const repo of repos) {
-    const vis = evaluateVisibility(repo);
+    const vis = evaluateVisibility(repo, storedConfig);
     visibilityMap.set(repo.name, vis);
     allReposWithVisibility.push({
       id: repo.id,

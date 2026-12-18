@@ -18,6 +18,7 @@ import type { RepoVisibilityInfo } from "@/types/portfolio";
 
 interface Capabilities {
   hasAdminPassword: boolean;
+  hasStorage: boolean;
   hasGitHubToken: boolean;
   isAuthenticated: boolean;
 }
@@ -27,9 +28,11 @@ export function AdminConsole() {
   const [repos, setRepos] = useState<RepoVisibilityInfo[]>([]);
   const [capabilities, setCapabilities] = useState<Capabilities>({
     hasAdminPassword: false,
+    hasStorage: false,
     hasGitHubToken: false,
     isAuthenticated: false,
   });
+  const [filter, setFilter] = useState<"all" | "visible" | "hidden">("all");
   const [loading, setLoading] = useState(true);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -112,7 +115,7 @@ export function AdminConsole() {
 
   const handleToggleRepo = async (
     repoName: string,
-    updates: { hidden?: boolean; featured?: boolean }
+    updates: { visible?: boolean; featured?: boolean }
   ) => {
     setBusyRepo(repoName);
     setStatusMessage(null);
@@ -126,7 +129,11 @@ export function AdminConsole() {
       if (!res.ok) {
         setStatusMessage(data.error || "Failed to update repository.");
       } else {
-        setStatusMessage(t.admin.syncedSuccess);
+        setStatusMessage(
+          locale === "ar"
+            ? "تم الحفظ وتحديث البورتفوليو فوراً."
+            : "Saved & live portfolio updated."
+        );
         await loadRepos();
       }
     } finally {
@@ -329,7 +336,7 @@ export function AdminConsole() {
           </div>
         ) : (
           <>
-            {!capabilities.hasGitHubToken && (
+            {!capabilities.hasStorage && (
               <div className="mb-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="max-w-2xl">
@@ -356,91 +363,143 @@ export function AdminConsole() {
               </div>
             )}
 
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {(["all", "visible", "hidden"] as const).map((key) => {
+                  const active = filter === key;
+                  const label =
+                    key === "all"
+                      ? locale === "ar"
+                        ? `الكل (${repos.length})`
+                        : `All (${repos.length})`
+                      : key === "visible"
+                        ? locale === "ar"
+                          ? `الظاهرة (${repos.filter((r) => r.isVisible).length})`
+                          : `Visible (${repos.filter((r) => r.isVisible).length})`
+                        : locale === "ar"
+                          ? `المخفية (${repos.filter((r) => !r.isVisible).length})`
+                          : `Hidden (${repos.filter((r) => !r.isVisible).length})`;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFilter(key)}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold ${
+                        active
+                          ? "bg-[var(--accent)] text-[#FCFBF8]"
+                          : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="space-y-3">
-              {repos.map((repo) => {
-                const canEdit =
-                  capabilities.isAuthenticated && capabilities.hasGitHubToken;
-                const isBusy = busyRepo === repo.name;
-                return (
-                  <div
-                    key={repo.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-                          {repo.name}
-                        </span>
-                        {repo.language && (
-                          <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
-                            {repo.language}
+              {repos
+                .filter((repo) =>
+                  filter === "all"
+                    ? true
+                    : filter === "visible"
+                      ? repo.isVisible
+                      : !repo.isVisible
+                )
+                .map((repo) => {
+                  const canEdit =
+                    capabilities.isAuthenticated && capabilities.hasStorage;
+                  const isBusy = busyRepo === repo.name;
+                  return (
+                    <div
+                      key={repo.id}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                            {repo.name}
                           </span>
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          {repo.language && (
+                            <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
+                              {repo.language}
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              repo.isVisible
+                                ? "bg-[var(--status-live-soft)] text-[var(--status-live)]"
+                                : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {repo.isVisible
+                              ? t.admin.visibleLabel
+                              : t.admin.hiddenLabel}
+                          </span>
+                          {repo.isFeatured && (
+                            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent)]">
+                              {t.admin.featuredLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                          {repo.description || repo.reason}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!canEdit || isBusy}
+                          onClick={() =>
+                            handleToggleRepo(repo.name, {
+                              visible: !repo.isVisible,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
                             repo.isVisible
-                              ? "bg-[var(--status-live-soft)] text-[var(--status-live)]"
-                              : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                              ? "border-[var(--status-live)]/40 bg-[var(--status-live-soft)] text-[var(--status-live)] hover:opacity-90"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent)]"
                           }`}
                         >
+                          {repo.isVisible ? (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" />
+                          )}
                           {repo.isVisible
-                            ? t.admin.visibleLabel
-                            : t.admin.hiddenLabel}
-                        </span>
-                        {repo.isFeatured && (
-                          <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent)]">
-                            {t.admin.featuredLabel}
-                          </span>
-                        )}
+                            ? locale === "ar"
+                              ? "إخفاء"
+                              : "Hide"
+                            : locale === "ar"
+                              ? "إظهار"
+                              : "Show"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canEdit || isBusy}
+                          onClick={() =>
+                            handleToggleRepo(repo.name, {
+                              featured: !repo.isFeatured,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              repo.isFeatured
+                                ? "fill-[var(--accent)] text-[var(--accent)]"
+                                : ""
+                            }`}
+                          />
+                          {repo.isFeatured
+                            ? t.admin.standardLabel
+                            : t.admin.featuredLabel}
+                        </button>
                       </div>
-                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                        {repo.description || repo.reason}
-                      </p>
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!canEdit || isBusy}
-                        onClick={() =>
-                          handleToggleRepo(repo.name, { hidden: repo.isVisible })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {repo.isVisible ? (
-                          <EyeOff className="h-3.5 w-3.5" />
-                        ) : (
-                          <Eye className="h-3.5 w-3.5" />
-                        )}
-                        {repo.isVisible
-                          ? t.admin.hiddenLabel
-                          : t.admin.visibleLabel}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canEdit || isBusy}
-                        onClick={() =>
-                          handleToggleRepo(repo.name, {
-                            featured: !repo.isFeatured,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Star
-                          className={`h-3.5 w-3.5 ${
-                            repo.isFeatured
-                              ? "fill-[var(--accent)] text-[var(--accent)]"
-                              : ""
-                          }`}
-                        />
-                        {repo.isFeatured
-                          ? t.admin.standardLabel
-                          : t.admin.featuredLabel}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           </>
         )}

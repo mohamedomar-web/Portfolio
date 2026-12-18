@@ -35,6 +35,9 @@ yarn-error.log*
 # Vercel
 .vercel
 
+# Local admin visibility fallback
+.portfolio-visibility.local.json
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
